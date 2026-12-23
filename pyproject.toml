@@ -1,0 +1,51 @@
+[build-system]
+requires = ["setuptools>=77.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "modsignal"
+version = "0.1.0"
+description = "Official zero-dependency Python SDK for ModSignal — 46-signal cross-modal pre-generation & visual content moderation API."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.9"
+authors = [
+  { name = "Astra Works", email = "support@modsignal.dev" },
+]
+keywords = [
+  "content-moderation",
+  "nsfw-filter",
+  "ai-safety",
+  "image-moderation",
+  "video-moderation",
+  "generative-ai",
+  "modsignal",
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Security",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+  "Typing :: Typed",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://modsignal.dev/?ref=pypi"
+Documentation = "https://modsignal.dev/docs/?ref=pypi"
+Playground = "https://modsignal.dev/playground/?ref=pypi"
+Repository = "https://github.com/modsignal-dev/modsignal-python"
+Issues = "https://github.com/modsignal-dev/modsignal-python/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+modsignal = ["py.typed"]
