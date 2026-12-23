@@ -1,5 +1,10 @@
 # ModSignal Python SDK
 
+[![PyPI version](https://img.shields.io/pypi/v/modsignal.svg)](https://pypi.org/project/modsignal/)
+[![Python versions](https://img.shields.io/pypi/pyversions/modsignal.svg)](https://pypi.org/project/modsignal/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![ComfyUI Nodes](https://img.shields.io/badge/ComfyUI-ModSignal--Guard-10b981.svg)](https://github.com/modsignal-dev/ComfyUI-ModSignal-Guard)
+
 Official zero-dependency Python SDK for [ModSignal](https://modsignal.dev/?ref=pypi) — cross-modal pre-generation (`safety-pro / precheck`, 46 signals) and visual content moderation (`safety-fast` / `safety-pro`, 43 signals) for AI image, video, virtual try-on, ComfyUI, and 18+ platforms.
 
 - **Zero third-party dependencies** (pure Python 3.9+ standard library)
