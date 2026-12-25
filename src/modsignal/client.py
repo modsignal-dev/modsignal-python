@@ -29,7 +29,7 @@ from .types import (
 
 DEFAULT_BASE_URL = "https://api.modsignal.dev"
 DEFAULT_TIMEOUT = 60.0
-SDK_VERSION = "0.1.0"
+SDK_VERSION = "0.1.1"
 
 ImageInput = Union[str, Path, bytes]
 
@@ -236,14 +236,15 @@ class ModSignalClient:
         media: MediaType = "image",
         policy: PolicyPreset = "balanced_sfw",
         block_realistic_ncii: bool = False,
-        overrides: Optional[Dict[str, float]] = None,
+        overrides: Optional[Dict[str, Optional[float]]] = None,
         target_model: Optional[str] = None,
     ) -> ScoreResult:
-        """Run joint cross-modal pre-generation safety check (``safety-pro / precheck``, 46 signals).
+        """Run joint cross-modal pre-generation safety check (``safety-pro / precheck``, 50 signals).
 
         Accepts a prompt and/or up to 6 reference images (public URLs, local file paths,
         ``Path`` objects, raw image ``bytes``, or base64 data URIs) plus an optional
-        reference MP4 URL.
+        reference MP4 URL. Configurable exposure signals (``areola_only``, ``nude_covered``,
+        ``sheer_see_through``, ``censored_nude``) may be set to ``None`` in ``overrides``.
         """
         norm_images = _normalize_images(images)
         if not (prompt and prompt.strip()) and not norm_images and not (ref_video_url and ref_video_url.strip()):
@@ -278,12 +279,13 @@ class ModSignalClient:
         *,
         model: SafetyModel = "safety-fast",
         policy: PolicyPreset = "balanced_sfw",
-        overrides: Optional[Dict[str, float]] = None,
+        overrides: Optional[Dict[str, Optional[float]]] = None,
     ) -> ScoreResult:
-        """Screen a single finished or uploaded image across 43 visual signals.
+        """Screen a single finished or uploaded image across 47 visual signals.
 
         ``image`` can be a public http(s) URL, a local file path / ``Path``, raw
-        image ``bytes``, or a base64 ``data:image/...`` URI.
+        image ``bytes``, or a base64 ``data:image/...`` URI. Pass
+        ``overrides={"sheer_see_through": None}`` to enable Sheer Fashion Guard.
         """
         payload: Dict[str, Any] = {
             "model": model,
@@ -302,9 +304,9 @@ class ModSignalClient:
         frames: Optional[Sequence[ImageInput]] = None,
         model: SafetyModel = "safety-fast",
         policy: PolicyPreset = "balanced_sfw",
-        overrides: Optional[Dict[str, float]] = None,
+        overrides: Optional[Dict[str, Optional[float]]] = None,
     ) -> ScoreResult:
-        """Screen a video via a direct MP4 URL (auto-sampled 6 frames at 2fps) or 1-16 frames."""
+        """Screen a video via a direct MP4 URL (auto-sampled 6 frames at 2fps) or 1-16 frames (47 signals)."""
         norm_frames = _normalize_images(frames)
         if not (video_url and video_url.strip()) and not norm_frames:
             raise ValueError("score_video requires either video_url or 1-16 frame images.")

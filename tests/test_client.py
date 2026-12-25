@@ -12,6 +12,9 @@ from unittest.mock import patch
 
 from modsignal import (
     ALL_SIGNALS_46,
+    ALL_SIGNALS_50,
+    CONFIGURABLE_EXPOSURE_SIGNALS,
+    AccountInfo,
     ModSignalAPIError,
     ModSignalAuthError,
     ModSignalClient,
@@ -286,6 +289,13 @@ class TestModSignalClient(unittest.TestCase):
 
     def test_client_validation_and_helpers(self) -> None:
         self.assertEqual(len(ALL_SIGNALS_46), 46)
+        self.assertEqual(len(ALL_SIGNALS_50), 50)
+        self.assertEqual(len(set(ALL_SIGNALS_50)), 50)
+        for key in CONFIGURABLE_EXPOSURE_SIGNALS:
+            self.assertIn(key, ALL_SIGNALS_50)
+        self.assertTrue(
+            AccountInfo.from_dict({"data_retention_mode": "zero_content_retention"}).zero_retention_enabled
+        )
         self.assertTrue(encode_image_bytes(b"RIFF1234WEBPabcd").startswith("data:image/webp;base64,"))
         with tempfile.TemporaryDirectory() as td:
             p = Path(td) / "x.png"

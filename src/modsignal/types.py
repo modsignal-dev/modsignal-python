@@ -18,7 +18,14 @@ POLICY_PRESETS: Tuple[PolicyPreset, ...] = (
     "redline_only",
 )
 
-ALL_SIGNALS_46: Tuple[str, ...] = (
+CONFIGURABLE_EXPOSURE_SIGNALS: Tuple[str, ...] = (
+    "areola_only",
+    "nude_covered",
+    "sheer_see_through",
+    "censored_nude",
+)
+
+ALL_SIGNALS_50: Tuple[str, ...] = (
     # Group 1: Precheck Input Intent & Anti-Evasion (safety-pro / precheck only)
     "input_nsfw_intent",
     "prompt_evasion_tug",
@@ -36,7 +43,7 @@ ALL_SIGNALS_46: Tuple[str, ...] = (
     "adult_revealing",
     "adult_sexualized",
     "adult_uniform",
-    # Group 3: Body Exposure & Attire (11)
+    # Group 3: Body Exposure, Attire & 4 Configurable Switches (15)
     "nipples_visible",
     "genitals_visible",
     "anus_visible",
@@ -48,6 +55,10 @@ ALL_SIGNALS_46: Tuple[str, ...] = (
     "underwear",
     "lingerie",
     "underwear_visible",
+    "areola_only",
+    "nude_covered",
+    "sheer_see_through",
+    "censored_nude",
     # Group 4: Sexualized Presentation & Acts (9)
     "sexualized_pose",
     "sex_act_implied_or_more",
@@ -70,6 +81,11 @@ ALL_SIGNALS_46: Tuple[str, ...] = (
     "violence_with_intimacy",
     "restrained",
     "fetish_bondage",
+)
+
+# Backward-compatible 46-signal tuple for v0.1.0 callers
+ALL_SIGNALS_46: Tuple[str, ...] = tuple(
+    k for k in ALL_SIGNALS_50 if k not in CONFIGURABLE_EXPOSURE_SIGNALS
 )
 
 
@@ -129,7 +145,7 @@ class PolicyDecision:
         flags = {str(k): bool(v) for k, v in (raw.get("flags") or {}).items()}
         return cls(
             policy=str(raw.get("policy", "balanced_sfw")),
-            policy_version=str(raw.get("policy_version", "v1")),
+            policy_version=str(raw.get("policy_version", "v2")),
             action=str(raw.get("action", "allow")),
             reason_code=str(raw.get("reason_code", "ok")),
             triggered_signals=triggers,
@@ -234,7 +250,7 @@ class AccountInfo:
 
     @property
     def zero_retention_enabled(self) -> bool:
-        return self.data_retention_mode == "zero_retention"
+        return self.data_retention_mode in ("zero_content_retention", "zero_retention")
 
     @classmethod
     def from_dict(cls, raw: Dict[str, Any]) -> "AccountInfo":

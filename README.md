@@ -5,11 +5,11 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![ComfyUI Nodes](https://img.shields.io/badge/ComfyUI-ModSignal--Guard-10b981.svg)](https://github.com/modsignal-dev/ComfyUI-ModSignal-Guard)
 
-Official zero-dependency Python SDK for [ModSignal](https://modsignal.dev/?ref=pypi) — cross-modal pre-generation (`safety-pro / precheck`, 46 signals) and visual content moderation (`safety-fast` / `safety-pro`, 43 signals) for AI image, video, virtual try-on, ComfyUI, and 18+ platforms.
+Official zero-dependency Python SDK for [ModSignal](https://modsignal.dev/?ref=pypi) — cross-modal pre-generation (`safety-pro / precheck`, 50 signals) and visual content moderation (`safety-fast` / `safety-pro`, 47 signals incl. 4 configurable exposure switches) for AI image, video, virtual try-on, ComfyUI, and 18+ platforms.
 
 - **Zero third-party dependencies** (pure Python 3.9+ standard library)
 - **Pre-GPU cross-modal checks**: score a text prompt + up to 6 reference images (URLs, local file paths, `Path`, raw `bytes`, or data URIs) + optional `ref_video_url` together before burning GPU inference
-- **4 calibrated policy presets**: `balanced_sfw` (swimwear-safe default), `strict_sfw`, `anime_sfw`, and `redline_only` (18+ legal red lines + optional `block_realistic_ncii=True`)
+- **4 calibrated policy presets (`policy_version: "v2"`) + Sheer Fashion Guard**: `balanced_sfw` (swimwear-safe default), `strict_sfw`, `anime_sfw`, and `redline_only` (18+ legal red lines + optional `block_realistic_ncii=True`), plus per-signal `overrides` (set `sheer_see_through=None` to activate Sheer Fashion Guard)
 - **Native 6-frame MP4 video screening**: pass an MP4 URL directly (auto-sampled at 2fps, no FFmpeg pipeline required)
 - **Free Zero Content Retention** on all paid credit packs (`$19+`), verifiable via `client.me()`
 
@@ -67,14 +67,16 @@ else:
     should_blur = res.flags.get("adult_explicit") or res.flags.get("adult_suggestive")
 ```
 
-### 3. Post-Generation Image Screening (43 Visual Signals)
+### 3. Post-Generation Image Screening (47 Visual Signals + Sheer Fashion Guard)
 
 ```python
 # Works with URLs, local files, Path, or raw bytes
 img_res = client.score_image(
     "output_frame.png",
-    model="safety-fast",     # ~28-55ms warm, $0.66-$0.95/1k
+    model="safety-fast",     # ~35-65ms warm, $0.66-$0.95/1k
     policy="balanced_sfw",   # or "strict_sfw" | "anime_sfw" | "redline_only"
+    # Optional: disable configurable exposure switches (None activates Sheer Fashion Guard)
+    # overrides={"sheer_see_through": None, "areola_only": None},
 )
 
 print(img_res.action, img_res.reason_code, img_res.top_signals(3))
