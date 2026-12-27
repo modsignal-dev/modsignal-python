@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "modsignal"
-version = "0.1.1"
+version = "0.1.2"
 description = "Official zero-dependency Python SDK for ModSignal — 50-signal cross-modal pre-generation & visual content moderation API."
 readme = "README.md"
 license = "MIT"

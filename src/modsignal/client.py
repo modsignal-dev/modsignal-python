@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import base64
 import json
-import mimetypes
 import os
 import time
 import urllib.error
@@ -28,13 +27,14 @@ from .types import (
 )
 
 DEFAULT_BASE_URL = "https://api.modsignal.dev"
-DEFAULT_TIMEOUT = 60.0
-SDK_VERSION = "0.1.1"
+DEFAULT_TIMEOUT = 75.0
+SDK_VERSION = "0.1.2"
+MAX_LOCAL_IMAGE_BYTES = 15 * 1024 * 1024
 
 ImageInput = Union[str, Path, bytes]
 
 
-def _detect_mime_from_bytes(data: bytes) -> str:
+def _detect_image_mime_strict(data: bytes) -> Optional[str]:
     if data.startswith(b"\x89PNG\r\n\x1a\n"):
         return "image/png"
     if data.startswith(b"\xff\xd8\xff"):
@@ -43,7 +43,11 @@ def _detect_mime_from_bytes(data: bytes) -> str:
         return "image/webp"
     if data.startswith((b"GIF87a", b"GIF89a")):
         return "image/gif"
-    return "image/jpeg"
+    return None
+
+
+def _detect_mime_from_bytes(data: bytes) -> str:
+    return _detect_image_mime_strict(data) or "image/jpeg"
 
 
 def encode_image_bytes(data: bytes, mime_type: Optional[str] = None) -> str:
@@ -54,12 +58,37 @@ def encode_image_bytes(data: bytes, mime_type: Optional[str] = None) -> str:
 
 
 def encode_image_file(path: Union[str, Path]) -> str:
-    """Read a local image file and encode it as a base64 data URI."""
+    """Read a local image file (<=15 MB, JPEG/PNG/WebP/GIF magic-byte verified) as a base64 data URI."""
     file_path = Path(path)
+    if not file_path.exists():
+        raise FileNotFoundError(f"Local image file not found: {file_path}")
+    if not file_path.is_file():
+        raise ValueError(f"Expected a local image file, got non-file path: {file_path}")
+    size = file_path.stat().st_size
+    if size == 0:
+        raise ValueError("Local image file is empty.")
+    if size > MAX_LOCAL_IMAGE_BYTES:
+        raise ValueError("Local image file exceeds the 15 MB limit.")
+
+    with file_path.open("rb") as fh:
+        header = fh.read(12)
+    mime = _detect_image_mime_strict(header)
+    if not mime:
+        raise ValueError(
+            "Unsupported local file: only JPEG, PNG, WebP, and GIF images are allowed."
+        )
+
     data = file_path.read_bytes()
-    guessed, _ = mimetypes.guess_type(str(file_path))
-    mime = guessed if (guessed and guessed.startswith("image/")) else _detect_mime_from_bytes(data)
     return encode_image_bytes(data, mime_type=mime)
+
+
+def _looks_like_local_path(value: str) -> bool:
+    """Detect strings that look like local file paths (never raw Base64, which cannot contain '.', '\\', or '~/')."""
+    return (
+        value.startswith(("file://", "~/"))
+        or "\\" in value
+        or "." in value
+    )
 
 
 def _normalize_image_input(item: ImageInput) -> str:
@@ -75,6 +104,11 @@ def _normalize_image_input(item: ImageInput) -> str:
             return cleaned
         if os.path.isfile(cleaned):
             return encode_image_file(cleaned)
+        if _looks_like_local_path(cleaned):
+            raise FileNotFoundError(
+                f"Local image file not found: {cleaned}. Pass an existing image path, "
+                "public http(s):// URL, data:image/... URI, or raw base64 string."
+            )
         return cleaned
     raise TypeError(f"Unsupported image input type: {type(item).__name__}")
 
@@ -104,7 +138,7 @@ class ModSignalClient:
         api_key: ModSignal API key (starts with ``ms_live_``). If omitted, reads
             ``MODSIGNAL_API_KEY`` from the environment.
         base_url: API base URL (defaults to ``https://api.modsignal.dev``).
-        timeout: Request timeout in seconds (defaults to ``60.0`` to leave headroom
+        timeout: Request timeout in seconds (defaults to ``75.0`` to leave headroom
             for scale-to-zero cold starts).
         max_retries: Number of automatic retries for transient 502/503/504 or
             network errors (defaults to ``1``). Never retries 4xx errors.
@@ -122,7 +156,13 @@ class ModSignalClient:
     ) -> None:
         resolved_key = (api_key or os.environ.get("MODSIGNAL_API_KEY") or "").strip()
         self.api_key = resolved_key
-        self.base_url = (base_url or os.environ.get("MODSIGNAL_API_BASE") or DEFAULT_BASE_URL).rstrip("/")
+        resolved_base = (
+            base_url
+            or os.environ.get("MODSIGNAL_BASE_URL")
+            or os.environ.get("MODSIGNAL_API_BASE")
+            or DEFAULT_BASE_URL
+        ).strip()
+        self.base_url = (resolved_base or DEFAULT_BASE_URL).rstrip("/")
         self.timeout = float(timeout)
         self.max_retries = max(0, int(max_retries))
         self.retry_backoff = float(retry_backoff)
@@ -167,8 +207,26 @@ class ModSignalClient:
             req = urllib.request.Request(url, data=body_bytes, headers=headers, method=method)
             try:
                 with urllib.request.urlopen(req, timeout=self.timeout) as resp:
-                    raw_text = resp.read().decode("utf-8")
-                    parsed = json.loads(raw_text) if raw_text else {}
+                    raw_text = resp.read().decode("utf-8", errors="replace")
+                    req_id = resp.headers.get("X-ModSignal-Request-Id") if resp.headers else None
+                    status = getattr(resp, "status", 200)
+                    try:
+                        parsed = json.loads(raw_text) if raw_text else {}
+                    except ValueError as exc:
+                        raise ModSignalAPIError(
+                            f"ModSignal API returned invalid JSON (HTTP {status}).",
+                            status_code=status,
+                            request_id=req_id,
+                            detail=raw_text[:200],
+                            response_body=raw_text,
+                        ) from exc
+                    if not isinstance(parsed, dict):
+                        raise ModSignalAPIError(
+                            f"ModSignal API returned unexpected non-object JSON (HTTP {status}).",
+                            status_code=status,
+                            request_id=req_id,
+                            response_body=parsed,
+                        )
                     return parsed, resp.headers
             except urllib.error.HTTPError as exc:
                 err_text = exc.read().decode("utf-8", errors="replace")
@@ -221,9 +279,19 @@ class ModSignalClient:
     def score(self, payload: Dict[str, Any]) -> ScoreResult:
         """Send a raw payload dictionary to ``POST /v1/score``."""
         data, headers = self._request("POST", "/v1/score", payload=payload, authenticated=True)
+        req_id = headers.get("X-ModSignal-Request-Id") if headers else None
+        raw_probs = data.get("probs")
+        if not isinstance(raw_probs, dict) or len(raw_probs) == 0:
+            raise ModSignalAPIError(
+                "ModSignal API returned malformed score response (missing or empty 'probs').",
+                status_code=502,
+                request_id=req_id or data.get("request_id"),
+                response_body=data,
+            )
         return ScoreResult.from_response(
             data,
-            request_id=headers.get("X-ModSignal-Request-Id") if headers else None,
+            request_id=req_id,
+            credits_charged_header=_parse_int_header(headers, "X-ModSignal-Credits-Charged"),
             credits_remaining_header=_parse_int_header(headers, "X-ModSignal-Credits-Remaining"),
         )
 

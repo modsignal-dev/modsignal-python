@@ -146,8 +146,8 @@ class PolicyDecision:
         return cls(
             policy=str(raw.get("policy", "balanced_sfw")),
             policy_version=str(raw.get("policy_version", "v2")),
-            action=str(raw.get("action", "allow")),
-            reason_code=str(raw.get("reason_code", "ok")),
+            action=str(raw.get("action") or "unknown"),
+            reason_code=str(raw.get("reason_code") or "unknown"),
             triggered_signals=triggers,
             guardrails_applied=guardrails,
             flags=flags,
@@ -173,11 +173,11 @@ class ScoreResult:
 
     @property
     def action(self) -> str:
-        return self.decision.action if self.decision else "allow"
+        return self.decision.action if self.decision else "unknown"
 
     @property
     def reason_code(self) -> str:
-        return self.decision.reason_code if self.decision else "ok"
+        return self.decision.reason_code if self.decision else "missing_decision"
 
     @property
     def is_allowed(self) -> bool:
@@ -213,12 +213,16 @@ class ScoreResult:
         raw: Dict[str, Any],
         *,
         request_id: Optional[str] = None,
+        credits_charged_header: Optional[int] = None,
         credits_remaining_header: Optional[int] = None,
     ) -> "ScoreResult":
         raw_probs = raw.get("probs") or {}
         probs = {str(k): float(v) for k, v in raw_probs.items() if isinstance(v, (int, float))}
         dec_raw = raw.get("decision")
         decision = PolicyDecision.from_dict(dec_raw) if isinstance(dec_raw, dict) else None
+        charged = raw.get("credits_charged")
+        if charged is None:
+            charged = credits_charged_header
         remaining = raw.get("credits_remaining")
         if remaining is None:
             remaining = credits_remaining_header
@@ -231,7 +235,7 @@ class ScoreResult:
             latency_ms=float(raw["latency_ms"]) if raw.get("latency_ms") is not None else None,
             total_ms=float(raw["total_ms"]) if raw.get("total_ms") is not None else None,
             num_frames=int(raw["num_frames"]) if raw.get("num_frames") is not None else None,
-            credits_charged=int(raw["credits_charged"]) if raw.get("credits_charged") is not None else None,
+            credits_charged=int(charged) if charged is not None else None,
             credits_remaining=int(remaining) if remaining is not None else None,
             request_id=request_id or raw.get("request_id"),
             raw=raw,

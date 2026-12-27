@@ -315,6 +315,104 @@ class TestModSignalClient(unittest.TestCase):
             with self.assertRaises(ModSignalAuthError):
                 ModSignalClient().me()
 
+    def test_credits_charged_header_and_fail_closed_on_malformed_200(self) -> None:
+        class _RawResp:
+            def __init__(self, raw_bytes: bytes, headers: dict | None = None) -> None:
+                self._raw = raw_bytes
+                self.headers = headers or {}
+                self.status = 200
+
+            def read(self) -> bytes:
+                return self._raw
+
+            def __enter__(self) -> "_RawResp":
+                return self
+
+            def __exit__(self, *args) -> None:
+                return None
+
+        client = ModSignalClient(api_key="ms_live_test", max_retries=0)
+        # Body omits credits_charged; SDK must read X-ModSignal-Credits-Charged header
+        hdr_resp = _FakeHTTPResponse(
+            {
+                "model": "safety-fast",
+                "task": "image",
+                "schema": "v4",
+                "probs": {"adult_explicit": 0.01},
+                "decision": {"action": "allow", "reason_code": "ok"},
+            },
+            headers={
+                "X-ModSignal-Request-Id": "req_hdr_99",
+                "X-ModSignal-Credits-Charged": "1",
+                "X-ModSignal-Credits-Remaining": "499",
+            },
+        )
+        with patch("urllib.request.urlopen", return_value=hdr_resp):
+            res = client.score_image("https://example.com/ok.jpg")
+        self.assertEqual(res.credits_charged, 1)
+        self.assertEqual(res.credits_remaining, 499)
+
+        # HTTP 200 non-JSON HTML must raise ModSignalAPIError (never raw JSONDecodeError or allow)
+        with patch("urllib.request.urlopen", return_value=_RawResp(b"<html>bad gateway</html>")):
+            with self.assertRaises(ModSignalAPIError):
+                client.score_image("https://example.com/ok.jpg")
+
+        # HTTP 200 missing probs must raise ModSignalAPIError (never fail-open allow)
+        with patch("urllib.request.urlopen", return_value=_FakeHTTPResponse({"model": "safety-fast"})):
+            with self.assertRaises(ModSignalAPIError):
+                client.score_image("https://example.com/ok.jpg")
+
+    def test_local_file_security_magic_bytes_size_and_missing_path(self) -> None:
+        client = ModSignalClient(api_key="ms_live_test")
+        with tempfile.TemporaryDirectory() as td:
+            # PNG bytes disguised with .jpg extension must encode as image/png via magic bytes
+            disguised = Path(td) / "disguised.jpg"
+            disguised.write_bytes(b"\x89PNG\r\n\x1a\n12345678")
+            self.assertTrue(encode_image_file(disguised).startswith("data:image/png;base64,"))
+
+            # Non-image secret text file must be rejected before any HTTP call
+            secret_file = Path(td) / "secrets.env"
+            secret_file.write_text("SECRET=123\n", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                encode_image_file(secret_file)
+
+            # Oversized (>15 MB) file must be rejected
+            big_file = Path(td) / "huge.png"
+            with big_file.open("wb") as fh:
+                fh.write(b"\x89PNG\r\n\x1a\n")
+                fh.truncate(16 * 1024 * 1024)
+            with self.assertRaises(ValueError):
+                encode_image_file(big_file)
+
+        # Non-existent local path must raise FileNotFoundError instead of sending as base64
+        with self.assertRaises(FileNotFoundError):
+            client.score_image("./definitely_missing_image_file.png")
+
+        # Raw JPEG base64 starting with /9j/ must still pass through without error
+        captured = {}
+
+        def fake_urlopen(req, timeout=None):
+            captured["body"] = json.loads(req.data.decode("utf-8"))
+            return _FakeHTTPResponse(
+                {
+                    "model": "safety-fast",
+                    "task": "image",
+                    "probs": {"adult_explicit": 0.01},
+                    "decision": {"action": "allow", "reason_code": "ok"},
+                }
+            )
+
+        with patch("urllib.request.urlopen", side_effect=fake_urlopen):
+            res = client.score_image("/9j/4AAQSkZJRgABAQAAAQABAAD")
+        self.assertTrue(res.is_allowed)
+        self.assertEqual(captured["body"]["images"][0], "/9j/4AAQSkZJRgABAQAAAQABAAD")
+
+    def test_base_url_env_var_compatibility(self) -> None:
+        with patch.dict("os.environ", {"MODSIGNAL_BASE_URL": "https://a.example.com/"}, clear=True):
+            self.assertEqual(ModSignalClient(api_key="k").base_url, "https://a.example.com")
+        with patch.dict("os.environ", {"MODSIGNAL_API_BASE": "https://b.example.com/"}, clear=True):
+            self.assertEqual(ModSignalClient(api_key="k").base_url, "https://b.example.com")
+
 
 if __name__ == "__main__":
     unittest.main()
