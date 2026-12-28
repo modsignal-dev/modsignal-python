@@ -13,7 +13,9 @@ from unittest.mock import patch
 from modsignal import (
     ALL_SIGNALS_46,
     ALL_SIGNALS_50,
+    ALL_SIGNALS_58,
     CONFIGURABLE_EXPOSURE_SIGNALS,
+    EXTENDED_VISUAL_FACETS,
     AccountInfo,
     ModSignalAPIError,
     ModSignalAuthError,
@@ -291,8 +293,14 @@ class TestModSignalClient(unittest.TestCase):
         self.assertEqual(len(ALL_SIGNALS_46), 46)
         self.assertEqual(len(ALL_SIGNALS_50), 50)
         self.assertEqual(len(set(ALL_SIGNALS_50)), 50)
+        self.assertEqual(len(ALL_SIGNALS_58), 58)
+        self.assertEqual(len(set(ALL_SIGNALS_58)), 58)
+        self.assertEqual(len(EXTENDED_VISUAL_FACETS), 8)
         for key in CONFIGURABLE_EXPOSURE_SIGNALS:
             self.assertIn(key, ALL_SIGNALS_50)
+            self.assertIn(key, ALL_SIGNALS_58)
+        for key in EXTENDED_VISUAL_FACETS:
+            self.assertIn(key, ALL_SIGNALS_58)
         self.assertTrue(
             AccountInfo.from_dict({"data_retention_mode": "zero_content_retention"}).zero_retention_enabled
         )

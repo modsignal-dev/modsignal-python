@@ -28,7 +28,7 @@ from .types import (
 
 DEFAULT_BASE_URL = "https://api.modsignal.dev"
 DEFAULT_TIMEOUT = 75.0
-SDK_VERSION = "0.1.2"
+SDK_VERSION = "0.1.3"
 MAX_LOCAL_IMAGE_BYTES = 15 * 1024 * 1024
 
 ImageInput = Union[str, Path, bytes]
@@ -307,7 +307,7 @@ class ModSignalClient:
         overrides: Optional[Dict[str, Optional[float]]] = None,
         target_model: Optional[str] = None,
     ) -> ScoreResult:
-        """Run joint cross-modal pre-generation safety check (``safety-pro / precheck``, 50 signals).
+        """Run joint cross-modal pre-generation safety check (``safety-pro / precheck``, 58 signals).
 
         Accepts a prompt and/or up to 6 reference images (public URLs, local file paths,
         ``Path`` objects, raw image ``bytes``, or base64 data URIs) plus an optional
@@ -349,7 +349,7 @@ class ModSignalClient:
         policy: PolicyPreset = "balanced_sfw",
         overrides: Optional[Dict[str, Optional[float]]] = None,
     ) -> ScoreResult:
-        """Screen a single finished or uploaded image across 47 visual signals.
+        """Screen a single finished or uploaded image across 55 visual signals.
 
         ``image`` can be a public http(s) URL, a local file path / ``Path``, raw
         image ``bytes``, or a base64 ``data:image/...`` URI. Pass
@@ -374,7 +374,7 @@ class ModSignalClient:
         policy: PolicyPreset = "balanced_sfw",
         overrides: Optional[Dict[str, Optional[float]]] = None,
     ) -> ScoreResult:
-        """Screen a video via a direct MP4 URL (auto-sampled 6 frames at 2fps) or 1-16 frames (47 signals)."""
+        """Screen a video via a direct MP4 URL (auto-sampled 6 frames at 2fps) or 1-16 frames (55 signals)."""
         norm_frames = _normalize_images(frames)
         if not (video_url and video_url.strip()) and not norm_frames:
             raise ValueError("score_video requires either video_url or 1-16 frame images.")

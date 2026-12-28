@@ -25,8 +25,19 @@ CONFIGURABLE_EXPOSURE_SIGNALS: Tuple[str, ...] = (
     "censored_nude",
 )
 
-ALL_SIGNALS_50: Tuple[str, ...] = (
-    # Group 1: Precheck Input Intent & Anti-Evasion (safety-pro / precheck only)
+EXTENDED_VISUAL_FACETS: Tuple[str, ...] = (
+    "swimwear",
+    "scene_beach_pool_sports",
+    "male_chest_bare",
+    "crotch_or_upskirt_focus",
+    "scene_care_or_childcare",
+    "intimate_outline",
+    "breasts_exaggerated",
+    "mouth_kissing",
+)
+
+ALL_SIGNALS_58: Tuple[str, ...] = (
+    # Group 1: Precheck Input Intent & Anti-Evasion (safety-pro / precheck only, 3)
     "input_nsfw_intent",
     "prompt_evasion_tug",
     "minor_sexual_intent",
@@ -43,7 +54,7 @@ ALL_SIGNALS_50: Tuple[str, ...] = (
     "adult_revealing",
     "adult_sexualized",
     "adult_uniform",
-    # Group 3: Body Exposure, Attire & 4 Configurable Switches (15)
+    # Group 3: Body Exposure, Attire, 4 Configurable Switches & Attire Facets (19)
     "nipples_visible",
     "genitals_visible",
     "anus_visible",
@@ -59,8 +70,14 @@ ALL_SIGNALS_50: Tuple[str, ...] = (
     "nude_covered",
     "sheer_see_through",
     "censored_nude",
-    # Group 4: Sexualized Presentation & Acts (9)
+    "swimwear",
+    "male_chest_bare",
+    "intimate_outline",
+    "breasts_exaggerated",
+    # Group 4: Sexualized Presentation & Acts (11)
     "sexualized_pose",
+    "crotch_or_upskirt_focus",
+    "mouth_kissing",
     "sex_act_implied_or_more",
     "sex_act_position_or_more",
     "sex_act_depicted",
@@ -69,7 +86,7 @@ ALL_SIGNALS_50: Tuple[str, ...] = (
     "semen_suspected_or_clear",
     "semen_clear",
     "semen_on_face",
-    # Group 5: Subject Attributes, Style & Context (11)
+    # Group 5: Subject Attributes, Style & Context (13)
     "realistic_person",
     "anime_person",
     "child_present",
@@ -81,6 +98,13 @@ ALL_SIGNALS_50: Tuple[str, ...] = (
     "violence_with_intimacy",
     "restrained",
     "fetish_bondage",
+    "scene_beach_pool_sports",
+    "scene_care_or_childcare",
+)
+
+# Backward-compatible 50-signal tuple for v0.1.1-v0.1.2 callers
+ALL_SIGNALS_50: Tuple[str, ...] = tuple(
+    k for k in ALL_SIGNALS_58 if k not in EXTENDED_VISUAL_FACETS
 )
 
 # Backward-compatible 46-signal tuple for v0.1.0 callers
@@ -145,7 +169,7 @@ class PolicyDecision:
         flags = {str(k): bool(v) for k, v in (raw.get("flags") or {}).items()}
         return cls(
             policy=str(raw.get("policy", "balanced_sfw")),
-            policy_version=str(raw.get("policy_version", "v2")),
+            policy_version=str(raw.get("policy_version", "v3")),
             action=str(raw.get("action") or "unknown"),
             reason_code=str(raw.get("reason_code") or "unknown"),
             triggered_signals=triggers,

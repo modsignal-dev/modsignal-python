@@ -18,7 +18,9 @@ from .exceptions import (
 from .types import (
     ALL_SIGNALS_46,
     ALL_SIGNALS_50,
+    ALL_SIGNALS_58,
     CONFIGURABLE_EXPOSURE_SIGNALS,
+    EXTENDED_VISUAL_FACETS,
     POLICY_PRESETS,
     AccountInfo,
     PolicyDecision,
@@ -31,8 +33,10 @@ __version__ = SDK_VERSION
 __all__ = [
     "ALL_SIGNALS_46",
     "ALL_SIGNALS_50",
+    "ALL_SIGNALS_58",
     "CONFIGURABLE_EXPOSURE_SIGNALS",
     "DEFAULT_BASE_URL",
+    "EXTENDED_VISUAL_FACETS",
     "POLICY_PRESETS",
     "AccountInfo",
     "ModSignalAPIError",
