@@ -421,6 +421,51 @@ class TestModSignalClient(unittest.TestCase):
         with patch.dict("os.environ", {"MODSIGNAL_API_BASE": "https://b.example.com/"}, clear=True):
             self.assertEqual(ModSignalClient(api_key="k").base_url, "https://b.example.com")
 
+    def test_file_uri_tilde_bytes_validation_and_http_exception_retry(self) -> None:
+        import http.client
+
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "uri_img.png"
+            p.write_bytes(b"\x89PNG\r\n\x1a\n123456")
+            uri = p.as_uri()
+            self.assertTrue(encode_image_file(uri).startswith("data:image/png;base64,"))
+
+        with self.assertRaises(ValueError):
+            encode_image_bytes(b"")
+        with self.assertRaises(ValueError):
+            encode_image_bytes(b"not_an_image_header")
+        with self.assertRaises(ValueError):
+            encode_image_bytes(b"\x89PNG\r\n\x1a\n" + b"0" * (15 * 1024 * 1024))
+
+        # RemoteDisconnected must retry once and succeed cleanly
+        ok_resp = _FakeHTTPResponse(
+            {
+                "model": "safety-fast",
+                "task": "image",
+                "probs": {"adult_explicit": 0.01},
+                "decision": {"action": "allow", "reason_code": "ok"},
+            }
+        )
+        client = ModSignalClient(api_key="ms_live_test", max_retries=1, retry_backoff=0.0)
+        with patch(
+            "urllib.request.urlopen",
+            side_effect=[http.client.RemoteDisconnected("closed"), ok_resp],
+        ):
+            res = client.score_image("https://example.com/a.jpg")
+        # Long (>500-char) raw Base64 AND simulated POSIX ENAMETOOLONG must never crash on Python 3.9-3.12
+        import errno
+
+        long_b64 = "/9j/4AAQSkZJRgABAQAAAQABAAD" + ("A" * 600)
+        with patch("urllib.request.urlopen", side_effect=[ok_resp, ok_resp]):
+            res_long = client.score_image(long_b64)
+            self.assertTrue(res_long.is_allowed)
+            with patch(
+                "os.path.isfile",
+                side_effect=OSError(errno.ENAMETOOLONG, "File name too long"),
+            ):
+                res_eto = client.score_image("/9j/4AAQSkZJRgABAQAAAQABAAD")
+                self.assertTrue(res_eto.is_allowed)
+
 
 if __name__ == "__main__":
     unittest.main()

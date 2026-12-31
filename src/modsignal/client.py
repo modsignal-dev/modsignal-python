@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import base64
+import http.client
 import json
 import os
+import ssl
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional, Sequence, Union
@@ -28,7 +31,7 @@ from .types import (
 
 DEFAULT_BASE_URL = "https://api.modsignal.dev"
 DEFAULT_TIMEOUT = 75.0
-SDK_VERSION = "0.1.3"
+SDK_VERSION = "0.1.4"
 MAX_LOCAL_IMAGE_BYTES = 15 * 1024 * 1024
 
 ImageInput = Union[str, Path, bytes]
@@ -50,16 +53,41 @@ def _detect_mime_from_bytes(data: bytes) -> str:
     return _detect_image_mime_strict(data) or "image/jpeg"
 
 
+def _resolve_local_path(raw: Union[str, Path]) -> Path:
+    if isinstance(raw, Path):
+        return raw.expanduser()
+    s = raw.strip()
+    if s.startswith("file://"):
+        parsed = urllib.parse.urlsplit(s)
+        local_str = urllib.request.url2pathname(parsed.path)
+        if parsed.netloc and parsed.netloc.lower() != "localhost":
+            local_str = f"//{parsed.netloc}{local_str}"
+        return Path(local_str).expanduser()
+    return Path(s).expanduser()
+
+
 def encode_image_bytes(data: bytes, mime_type: Optional[str] = None) -> str:
     """Encode raw image bytes as a base64 data URI suitable for POST /v1/score."""
-    mime = mime_type or _detect_mime_from_bytes(data)
+    if not data:
+        raise ValueError("Image bytes cannot be empty.")
+    if len(data) > MAX_LOCAL_IMAGE_BYTES:
+        raise ValueError("Image bytes exceed the 15 MB limit.")
+    if mime_type is None:
+        detected = _detect_image_mime_strict(data)
+        if not detected:
+            raise ValueError(
+                "Unsupported image bytes: only JPEG, PNG, WebP, and GIF images are allowed."
+            )
+        mime = detected
+    else:
+        mime = mime_type
     b64 = base64.b64encode(data).decode("ascii")
     return f"data:{mime};base64,{b64}"
 
 
 def encode_image_file(path: Union[str, Path]) -> str:
     """Read a local image file (<=15 MB, JPEG/PNG/WebP/GIF magic-byte verified) as a base64 data URI."""
-    file_path = Path(path)
+    file_path = _resolve_local_path(path)
     if not file_path.exists():
         raise FileNotFoundError(f"Local image file not found: {file_path}")
     if not file_path.is_file():
@@ -102,8 +130,14 @@ def _normalize_image_input(item: ImageInput) -> str:
             raise ValueError("Image input string cannot be empty.")
         if cleaned.startswith(("http://", "https://", "data:")):
             return cleaned
-        if os.path.isfile(cleaned):
-            return encode_image_file(cleaned)
+        if len(cleaned) <= 4096 and not any(ch in cleaned for ch in ("\r", "\n", "\x00")):
+            try:
+                candidate = _resolve_local_path(cleaned)
+                is_local = os.path.isfile(candidate)
+            except (OSError, RuntimeError, ValueError):
+                is_local = False
+            if is_local:
+                return encode_image_file(candidate)
         if _looks_like_local_path(cleaned):
             raise FileNotFoundError(
                 f"Local image file not found: {cleaned}. Pass an existing image path, "
@@ -265,7 +299,14 @@ class ModSignalClient:
                     detail=detail,
                     response_body=err_body,
                 ) from exc
-            except (urllib.error.URLError, TimeoutError) as exc:
+            except (
+                urllib.error.URLError,
+                TimeoutError,
+                http.client.HTTPException,
+                ConnectionError,
+                ssl.SSLError,
+                OSError,
+            ) as exc:
                 if attempt < self.max_retries:
                     attempt += 1
                     time.sleep(self.retry_backoff * attempt)
