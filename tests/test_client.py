@@ -466,6 +466,17 @@ class TestModSignalClient(unittest.TestCase):
                 res_eto = client.score_image("/9j/4AAQSkZJRgABAQAAAQABAAD")
                 self.assertTrue(res_eto.is_allowed)
 
+        # Client-side TimeoutError (direct & wrapped in URLError) MUST NOT retry (prevents 2x billing)
+        for timeout_exc in (TimeoutError("timed out"), urllib.error.URLError(TimeoutError("sock timeout"))):
+            with patch("urllib.request.urlopen", side_effect=timeout_exc) as m_open:
+                with self.assertRaises(ModSignalAPIError):
+                    client.score_image("HTTPS://example.com/a.jpg")
+                self.assertEqual(m_open.call_count, 1)
+
+        # Bare str passed to images= must raise TypeError instead of iterating characters
+        with self.assertRaises(TypeError):
+            client.precheck(prompt="test", images="https://example.com/a.jpg")  # type: ignore[arg-type]
+
 
 if __name__ == "__main__":
     unittest.main()

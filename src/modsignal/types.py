@@ -275,6 +275,10 @@ class AccountInfo:
     rate_limit_per_min: int
     data_retention_mode: str
     raw: Dict[str, Any] = field(default_factory=dict)
+    credits_used: int = 0
+    key_id: Optional[str] = None
+    key_prefix: Optional[str] = None
+    user_id: Optional[str] = None
 
     @property
     def zero_retention_enabled(self) -> bool:
@@ -288,4 +292,8 @@ class AccountInfo:
             rate_limit_per_min=int(raw.get("rate_limit_per_min", 0) or 0),
             data_retention_mode=str(raw.get("data_retention_mode", "")),
             raw=raw,
+            credits_used=int(raw.get("credits_used", 0) or 0),
+            key_id=str(raw["key_id"]) if raw.get("key_id") is not None else None,
+            key_prefix=str(raw["key_prefix"]) if raw.get("key_prefix") is not None else None,
+            user_id=str(raw["user_id"]) if raw.get("user_id") is not None else None,
         )

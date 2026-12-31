@@ -128,14 +128,18 @@ def _normalize_image_input(item: ImageInput) -> str:
         cleaned = item.strip()
         if not cleaned:
             raise ValueError("Image input string cannot be empty.")
-        if cleaned.startswith(("http://", "https://", "data:")):
+        if cleaned.lower().startswith(("http://", "https://", "data:")):
             return cleaned
         if len(cleaned) <= 4096 and not any(ch in cleaned for ch in ("\r", "\n", "\x00")):
             try:
                 candidate = _resolve_local_path(cleaned)
-                is_local = os.path.isfile(candidate)
+                exists_local = os.path.exists(candidate)
+                is_local = os.path.isfile(candidate) if exists_local else False
             except (OSError, RuntimeError, ValueError):
+                exists_local = False
                 is_local = False
+            if exists_local and not is_local:
+                raise ValueError(f"Expected a local image file, got non-file path: {candidate}")
             if is_local:
                 return encode_image_file(candidate)
         if _looks_like_local_path(cleaned):
@@ -150,6 +154,8 @@ def _normalize_image_input(item: ImageInput) -> str:
 def _normalize_images(images: Optional[Sequence[ImageInput]]) -> Optional[List[str]]:
     if not images:
         return None
+    if isinstance(images, (str, bytes, bytearray, Path)):
+        raise TypeError("images must be a sequence of image inputs (e.g. [image]), not a single str, bytes, or Path.")
     return [_normalize_image_input(img) for img in images]
 
 
@@ -307,6 +313,15 @@ class ModSignalClient:
                 ssl.SSLError,
                 OSError,
             ) as exc:
+                is_timeout = isinstance(exc, TimeoutError) or isinstance(
+                    getattr(exc, "reason", None), TimeoutError
+                )
+                if is_timeout:
+                    raise ModSignalAPIError(
+                        f"ModSignal request timed out after {self.timeout:.0f}s",
+                        status_code=None,
+                        detail=str(exc),
+                    ) from exc
                 if attempt < self.max_retries:
                     attempt += 1
                     time.sleep(self.retry_backoff * attempt)
