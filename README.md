@@ -9,7 +9,7 @@ Official zero-dependency Python SDK for [ModSignal](https://modsignal.dev/?ref=p
 
 - **Zero third-party dependencies** (pure Python 3.9+ standard library)
 - **Pre-GPU cross-modal checks**: score a text prompt (up to 8,000 chars w/ sliding-window tail-injection coverage) + up to 6 reference images (URLs, local file paths, `Path`, raw `bytes`, or data URIs) + optional `ref_video_url` together before burning GPU inference
-- **4 calibrated policy presets (`policy_version: "v3"`) + Sheer Fashion Guard**: `balanced_sfw` (swimwear-safe default), `strict_sfw`, `anime_sfw`, and `redline_only` (18+ legal red lines + optional `block_realistic_ncii=True`), plus per-signal `overrides` (set `sheer_see_through=None` to activate Sheer Fashion Guard)
+- **4 calibrated policy presets (`policy_version: "v3"`) + Sheer Fashion Guard**: `balanced_sfw` (swimwear-safe default), `strict_sfw`, `anime_sfw`, and `redline_only` (18+ legal red lines + optional `block_realistic_ncii=True`), plus per-signal `overrides` (pass `overrides={"sheer_see_through": None}` to activate Sheer Fashion Guard)
 - **Native 6-frame MP4 video screening**: pass an MP4 URL directly (auto-sampled at 2fps, no FFmpeg pipeline required)
 - **Free Zero Content Retention** on all paid credit packs (`$19+`), verifiable via `client.me()`
 
